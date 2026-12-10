@@ -37,6 +37,8 @@ class Metric:
             return f"{self.value:+,.1f} pts"
         if self.unit == SHARES:
             return f"{magnitude / 1e9:,.1f}B shares"
+        if self.unit == "ratio":
+            return f"{self.value:,.2f}x"
         if self.unit == PER_SHARE:
             return f"{sign}${magnitude:,.2f}"
         return f"{sign}${magnitude / 1e9:,.1f}B"

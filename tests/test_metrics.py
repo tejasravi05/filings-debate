@@ -66,6 +66,8 @@ class FormattingTests(unittest.TestCase):
         self.assertEqual(metric.formatted(), "$478.8B")
         pct = metrics.Metric("revenue_growth", "Growth", 15.06, "pct", "2026", "tag")
         self.assertEqual(pct.formatted(), "15.1%")
+        ratio = metrics.Metric("debt_to_equity", "Leverage", 0.42, "ratio", "2026", "tag")
+        self.assertEqual(ratio.formatted(), "0.42x")
 
 
 if __name__ == "__main__":

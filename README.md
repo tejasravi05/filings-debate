@@ -55,7 +55,10 @@ EDGAR XBRL facts ──► metrics.py ──► agents.py ──► judge.py ─
 | `filings_debate/agents.py` | The rule table, and the bull and bear that build claims from it |
 | `filings_debate/judge.py` | Verifies every claim and scores both sides |
 | `filings_debate/report.py` | Markdown and JSON output |
-| `app.py` | Streamlit front end |
+| `filings_debate/web.py` | The JSON payload the browser reads |
+| `app.py` | Streamlit front end, for local use |
+| `api/debate.py` | Vercel serverless function that serves that payload |
+| `public/index.html` | The deployed page: plain HTML and JS, no build step |
 
 ### What the agents may argue about
 
@@ -99,21 +102,35 @@ cd filings-debate
 
 python -m filings_debate AAPL          # markdown
 python -m filings_debate INTC --json   # machine readable
-python -m unittest discover -s tests   # 27 tests
+python -m unittest discover -s tests   # 31 tests
 ```
 
 The first run downloads the filing payload and caches it in `.cache/` for a day.
 
-### The web UI
+### The web UI, locally
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-ui.txt
 streamlit run app.py
 ```
 
 Ticker in, both cases side by side, the judge's scoreboard underneath, and an
 expander with every metric the agents were allowed to use and the XBRL tag it
 came from.
+
+### Live on Vercel
+
+Streamlit needs a long-lived server, so it cannot run on Vercel. The deployed
+version is the same debate behind a static page and one Python function:
+
+- `public/index.html` is the page: plain HTML and JS, no build step, no framework.
+- `api/debate.py` is a Vercel Python function. `GET /api/debate?ticker=AAPL`
+  returns the ruling as JSON.
+- `vercel.json` includes the `filings_debate` package in the function bundle.
+
+Import the repo in the Vercel dashboard with the framework preset "Other", no
+build command and no output directory, or run `vercel` from the CLI. The
+Streamlit app is unaffected and still runs locally.
 
 ### Offline
 
@@ -180,7 +197,7 @@ export SEC_USER_AGENT="filings-debate you@example.com"
 - Five year trend per metric, so the bear has something to say about a strong year
 - Quarterly (10-Q) view
 - Peer comparison: run the same debate across a sector and rank the winners
-- Publish a static example report to GitHub Pages
+- Cache the popular tickers so a repeat run is instant instead of re-reading EDGAR
 
 ## License
 

@@ -1,3 +1,2 @@
-# The library, the CLI and the tests use only the Python standard library.
-# The web UI needs Streamlit:
-streamlit>=1.36
+# The library, the CLI, the API and the tests use only the Python standard library.
+# The Streamlit page is optional and needs requirements-ui.txt instead.

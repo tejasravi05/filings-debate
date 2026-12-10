@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Filings Debate | two agents argue a company from its own 10-K</title>
+<meta name="description" content="Two analyst agents argue a US company from its own SEC 10-K filings. A judge recomputes every number from the filing and decides who argued better." />
+<meta name="theme-color" content="#0a0b0f" />
+<style>
+  :root {
+    --bg: #0a0b0f; --surface: #14171f; --line: #242936;
+    --text: #eceef4; --muted: #9aa4b6; --bull: #4fd6b8; --bear: #ff7a7a; --accent: #8b9bff;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.6; font-size: 16px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  header { padding: 44px 0 8px; }
+  h1 { font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); margin: 0 0 26px; max-width: 62ch; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; }
+  input { flex: 1 1 180px; min-width: 0; background: var(--surface); border: 1px solid var(--line); color: var(--text);
+          border-radius: 10px; padding: 12px 14px; font-size: 1rem; font-family: inherit; text-transform: uppercase; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { background: var(--accent); color: #0a0b0f; border: 0; border-radius: 10px; padding: 12px 20px;
+           font-size: 1rem; font-weight: 650; font-family: inherit; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: progress; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 0; }
+  .chip { background: var(--surface); border: 1px solid var(--line); color: var(--muted); border-radius: 999px;
+          padding: 5px 12px; font-size: 0.85rem; cursor: pointer; font-family: inherit; }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+  main { padding: 24px 0 60px; }
+  .status { color: var(--muted); font-size: 0.92rem; min-height: 1.5em; }
+  .error { background: #2a1416; border: 1px solid #5c2a2e; color: #ffb4b4; padding: 12px 14px; border-radius: 10px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin: 18px 0 4px; }
+  .head h2 { margin: 0; font-size: 1.35rem; }
+  .meta { color: var(--muted); font-size: 0.88rem; }
+  .verdict { margin: 18px 0 22px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+  .verdict .who { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+  .verdict.bull { border-color: rgba(79, 214, 184, 0.45); }
+  .verdict.bear { border-color: rgba(255, 122, 122, 0.45); }
+  .verdict.draw { border-color: rgba(139, 155, 255, 0.45); }
+  .verdict p { margin: 6px 0 0; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .card h3 { margin: 0 0 4px; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  .card.bull h3 { color: var(--bull); }
+  .card.bear h3 { color: var(--bear); }
+  .card .score { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card li { margin: 0 0 10px; }
+  .flag { display: inline-block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
+          border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); margin-left: 6px; }
+  .flag.misread, .flag.misquoted, .flag.unsupported { border-color: #5c2a2e; color: #ffb4b4; }
+  .empty { color: var(--muted); font-style: italic; }
+  h3.section { margin: 34px 0 10px; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { white-space: nowrap; }
+  footer { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: 0.86rem; }
+  footer p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Filings Debate</h1>
+    <p class="lede">
+      Two analyst agents argue one US company from its own 10-K. A third recomputes every number from the
+      filing and decides who argued better. No forecast, no invented figures: the only inputs are what the
+      company filed with the SEC.
+    </p>
+    <form id="form">
+      <label for="ticker" style="position:absolute;left:-9999px">Ticker</label>
+      <input id="ticker" name="ticker" value="AAPL" maxlength="6" autocomplete="off" spellcheck="false" placeholder="Ticker, e.g. AAPL" />
+      <button id="run" type="submit">Run the debate</button>
+    </form>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <main>
+    <div class="status" id="status"></div>
+    <div id="result" hidden></div>
+  </main>
+
+  <footer>
+    <p>
+      The judge does not read the prose. For every claim it looks up the metric, recomputes it from the filing,
+      and checks that the number matches and that the metric actually favours the side quoting it. A padded
+      number, or a real number argued by the wrong side, loses points.
+    </p>
+    <p>
+      Data from <a href="https://www.sec.gov/edgar" target="_blank" rel="noopener">SEC EDGAR</a> XBRL company facts.
+      Code on <a href="https://github.com/tejasravi05/filings-debate" target="_blank" rel="noopener">GitHub</a>.
+      Educational project, not investment advice.
+    </p>
+  </footer>
+</div>
+
+<script>
+const form = document.getElementById("form");
+const input = document.getElementById("ticker");
+const runButton = document.getElementById("run");
+const statusLine = document.getElementById("status");
+const resultBox = document.getElementById("result");
+const chips = document.getElementById("chips");
+
+["AAPL", "MSFT", "INTC", "F", "TSLA"].forEach(function (ticker) {
+  const chip = document.createElement("button");
+  chip.type = "button";
+  chip.className = "chip";
+  chip.textContent = ticker;
+  chip.addEventListener("click", function () { input.value = ticker; run(); });
+  chips.appendChild(chip);
+});
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function renderCase(side, data) {
+  const card = el("div", "card " + side);
+  card.appendChild(el("h3", null, "The " + side + " case"));
+  card.appendChild(el("div", "score", data.score.toFixed(1) + " points"));
+  if (!data.claims.length) {
+    card.appendChild(el("p", "empty", "The " + side + " found nothing in these filings worth arguing."));
+    return card;
+  }
+  const list = el("ul");
+  data.claims.forEach(function (claim) {
+    const item = el("li", null, claim.text);
+    if (claim.status !== "verified") {
+      const flag = el("span", "flag " + claim.status, claim.status);
+      flag.title = claim.note;
+      item.appendChild(flag);
+    }
+    list.appendChild(item);
+  });
+  card.appendChild(list);
+  return card;
+}
+
+function renderTable(claims) {
+  const table = el("table");
+  const head = el("tr");
+  ["Side", "Claim", "Filed value", "Status", "Points"].forEach(function (label) {
+    head.appendChild(el("th", null, label));
+  });
+  table.appendChild(head);
+  claims.forEach(function (claim) {
+    const row = el("tr");
+    row.appendChild(el("td", null, claim.side));
+    row.appendChild(el("td", null, claim.text));
+    row.appendChild(el("td", "num", claim.filed_value || ""));
+    row.appendChild(el("td", null, claim.status));
+    row.appendChild(el("td", "num", (claim.points > 0 ? "+" : "") + claim.points.toFixed(1)));
+    table.appendChild(row);
+  });
+  return table;
+}
+
+function render(data) {
+  resultBox.textContent = "";
+  resultBox.hidden = false;
+
+  const head = el("div", "head");
+  head.appendChild(el("h2", null, data.company + (data.ticker ? " (" + data.ticker + ")" : "")));
+  head.appendChild(el("div", "meta", "Fiscal year " + data.period + (data.filed ? ", 10-K filed " + data.filed : "")));
+  resultBox.appendChild(head);
+
+  if (data.source) {
+    const link = el("div", "meta");
+    const anchor = el("a", null, "Source filing on EDGAR");
+    anchor.href = data.source;
+    anchor.target = "_blank";
+    anchor.rel = "noopener";
+    link.appendChild(anchor);
+    resultBox.appendChild(link);
+  }
+
+  const verdict = el("div", "verdict " + data.winner);
+  verdict.appendChild(el("div", "who", data.winner === "draw" ? "It is a draw" : data.winner.toUpperCase() + " wins"));
+  verdict.appendChild(el("p", null, data.summary));
+  resultBox.appendChild(verdict);
+
+  const cols = el("div", "cols");
+  cols.appendChild(renderCase("bull", data.bull));
+  cols.appendChild(renderCase("bear", data.bear));
+  resultBox.appendChild(cols);
+
+  resultBox.appendChild(el("h3", "section", "The judge's scoreboard"));
+  resultBox.appendChild(renderTable(data.claims));
+
+  resultBox.appendChild(el("h3", "section", "Every metric the agents were allowed to use"));
+  const metrics = el("table");
+  const head2 = el("tr");
+  ["Metric", "Value", "XBRL tag", "Weight"].forEach(function (label) { head2.appendChild(el("th", null, label)); });
+  metrics.appendChild(head2);
+  data.metrics.forEach(function (metric) {
+    const row = el("tr");
+    row.appendChild(el("td", null, metric.label));
+    row.appendChild(el("td", "num", metric.value));
+    row.appendChild(el("td", null, metric.tag));
+    row.appendChild(el("td", "num", metric.weight.toFixed(1)));
+    metrics.appendChild(row);
+  });
+  resultBox.appendChild(metrics);
+}
+
+async function run() {
+  const ticker = (input.value || "AAPL").trim().toUpperCase();
+  if (!ticker) return;
+  runButton.disabled = true;
+  statusLine.textContent = "Reading " + ticker + "'s filings from EDGAR. First load takes a few seconds.";
+  resultBox.hidden = true;
+  try {
+    const response = await fetch("/api/debate?ticker=" + encodeURIComponent(ticker));
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not run that ticker.");
+    statusLine.textContent = "";
+    render(data);
+    history.replaceState(null, "", "?ticker=" + encodeURIComponent(ticker));
+  } catch (error) {
+    statusLine.textContent = "";
+    resultBox.hidden = false;
+    resultBox.textContent = "";
+    resultBox.appendChild(el("div", "error", error.message));
+  } finally {
+    runButton.disabled = false;
+  }
+}
+
+form.addEventListener("submit", function (event) { event.preventDefault(); run(); });
+
+const fromUrl = new URLSearchParams(location.search).get("ticker");
+if (fromUrl) { input.value = fromUrl.toUpperCase(); }
+run();
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@ argument by re-deriving every number from the filing, and declares a winner.
 No API key, no language model, no forecast. The only inputs are the figures the
 company filed with the SEC.
 
+Live at **https://filings-debate.vercel.app**
+
 ```
 $ python -m filings_debate AAPL
 

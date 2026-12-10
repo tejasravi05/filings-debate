@@ -40,14 +40,22 @@ def user_agent() -> str:
     return os.environ.get("SEC_USER_AGENT") or os.environ.get("FILINGS_DEBATE_USER_AGENT") or DEFAULT_AGENT
 
 
-def _cache_path(name: str) -> Path:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    return CACHE_DIR / name
+def _cache_path(name: str) -> Path | None:
+    """Cache file for a response, or None when the filesystem will not take it.
+
+    Serverless platforms such as Vercel mount the code read-only, so caching has
+    to be optional: the request still works, it just costs one EDGAR call.
+    """
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        return CACHE_DIR / name
+    except OSError:
+        return None
 
 
 def _fetch(url: str, cache_name: str) -> dict:
     path = _cache_path(cache_name)
-    if path.exists() and time.time() - path.stat().st_mtime < CACHE_TTL_SECONDS:
+    if path is not None and path.exists() and time.time() - path.stat().st_mtime < CACHE_TTL_SECONDS:
         return json.loads(path.read_text())
 
     request = urllib.request.Request(url, headers={"User-Agent": user_agent(), "Accept": "application/json"})
@@ -59,7 +67,11 @@ def _fetch(url: str, cache_name: str) -> dict:
     except urllib.error.URLError as error:
         raise EdgarError(f"could not reach EDGAR: {error.reason}") from error
 
-    path.write_text(json.dumps(payload))
+    if path is not None:
+        try:
+            path.write_text(json.dumps(payload))
+        except OSError:
+            pass
     return payload
 
 

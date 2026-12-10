@@ -1,0 +1,85 @@
+"""Thin SEC EDGAR client.
+
+Two endpoints are enough for this project:
+
+* ``company_tickers.json`` maps a ticker to a zero-padded CIK.
+* ``/api/xbrl/companyfacts/CIK##########.json`` returns every XBRL fact the
+  company has ever tagged, which is where all the numbers come from.
+
+EDGAR asks for a descriptive ``User-Agent`` with a contact address and asks
+clients to stay under roughly ten requests a second. Set one before running:
+
+    export SEC_USER_AGENT="filings-debate you@example.com"
+
+Responses are cached on disk for a day so a second run costs nothing.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SEC_HOST = "https://data.sec.gov"
+TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
+# SEC answers 403 to a User-Agent that carries no contact address, and it also
+# rejects one that wraps the address in a URL, so keep this to "name email".
+# Put your own address in SEC_USER_AGENT before heavy use.
+DEFAULT_AGENT = "filings-debate admin@example.com"
+CACHE_DIR = Path(os.environ.get("FILINGS_DEBATE_CACHE", ".cache"))
+CACHE_TTL_SECONDS = 24 * 60 * 60
+
+
+class EdgarError(RuntimeError):
+    """Raised when EDGAR cannot be reached or answers with something unusable."""
+
+
+def user_agent() -> str:
+    return os.environ.get("SEC_USER_AGENT") or os.environ.get("FILINGS_DEBATE_USER_AGENT") or DEFAULT_AGENT
+
+
+def _cache_path(name: str) -> Path:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    return CACHE_DIR / name
+
+
+def _fetch(url: str, cache_name: str) -> dict:
+    path = _cache_path(cache_name)
+    if path.exists() and time.time() - path.stat().st_mtime < CACHE_TTL_SECONDS:
+        return json.loads(path.read_text())
+
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent(), "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        raise EdgarError(f"EDGAR returned HTTP {error.code} for {url}") from error
+    except urllib.error.URLError as error:
+        raise EdgarError(f"could not reach EDGAR: {error.reason}") from error
+
+    path.write_text(json.dumps(payload))
+    return payload
+
+
+def cik_for_ticker(ticker: str) -> str:
+    """Return the ten-digit CIK for a ticker, e.g. ``AAPL`` -> ``0000320193``."""
+    wanted = ticker.strip().upper()
+    if not wanted:
+        raise EdgarError("empty ticker")
+    table = _fetch(TICKERS_URL, "company_tickers.json")
+    for row in table.values():
+        if row.get("ticker", "").upper() == wanted:
+            return str(row["cik_str"]).zfill(10)
+    raise EdgarError(f"ticker {wanted} is not in the SEC ticker table")
+
+
+def company_facts(cik: str) -> dict:
+    """Every XBRL fact for the company, keyed by taxonomy and tag."""
+    return _fetch(f"{SEC_HOST}/api/xbrl/companyfacts/CIK{cik}.json", f"companyfacts_{cik}.json")
+
+
+def load_offline(path: str | Path) -> dict:
+    """Load a saved companyfacts payload, for demos and tests without network."""
+    return json.loads(Path(path).read_text())

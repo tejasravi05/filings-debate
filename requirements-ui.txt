@@ -1,0 +1,2 @@
+# The Streamlit page is optional and needs these; the library, CLI, API and tests do not.
+streamlit>=1.36

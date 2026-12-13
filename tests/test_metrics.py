@@ -60,6 +60,54 @@ class BuildTests(unittest.TestCase):
             metrics.build({"facts": {"us-gaap": {}}}, "XXXX")
 
 
+class TagSelectionTests(unittest.TestCase):
+    """A company can stop using a tag; the report must not answer with the old one."""
+
+    @staticmethod
+    def _rows(pairs):
+        return {"units": {"USD": [
+            {"start": start, "end": end, "val": value, "form": "10-K", "fp": "FY"} for start, end, value in pairs
+        ]}}
+
+    def test_picks_the_tag_that_reaches_the_latest_year(self):
+        facts = {"facts": {"us-gaap": {
+            "RevenueFromContractWithCustomerExcludingAssessedTax": self._rows([
+                ("2021-01-01", "2021-12-31", 100),
+                ("2022-01-01", "2022-12-31", 110),
+            ]),
+            "Revenues": self._rows([
+                ("2022-01-01", "2022-12-31", 110),
+                ("2023-01-01", "2023-12-31", 150),
+            ]),
+        }}}
+        tag, series = metrics.first_series(
+            facts, ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"]
+        )
+        self.assertEqual(tag, "Revenues")
+        self.assertEqual(series[-1]["end"], "2023-12-31")
+
+    def test_ties_keep_the_order_of_the_candidate_tags(self):
+        rows = self._rows([("2023-01-01", "2023-12-31", 100)])
+        facts = {"facts": {"us-gaap": {"Revenues": rows, "SalesRevenueNet": rows}}}
+        tag, _ = metrics.first_series(facts, ["Revenues", "SalesRevenueNet"])
+        self.assertEqual(tag, "Revenues")
+
+    def test_build_reports_the_newest_year_not_the_first_matching_tag(self):
+        facts = {"entityName": "Example Corp", "cik": 1, "facts": {"us-gaap": {
+            "RevenueFromContractWithCustomerExcludingAssessedTax": self._rows([
+                ("2021-01-01", "2021-12-31", 100),
+                ("2022-01-01", "2022-12-31", 120),
+            ]),
+            "Revenues": self._rows([
+                ("2022-01-01", "2022-12-31", 120),
+                ("2023-01-01", "2023-12-31", 200),
+            ]),
+        }}}
+        company = metrics.build(facts, "EX")
+        self.assertEqual(company.get("revenue").period, "2023")
+        self.assertEqual(company.get("revenue").value, 200)
+
+
 class FormattingTests(unittest.TestCase):
     def test_units_render_for_humans(self):
         metric = metrics.Metric("revenue", "Revenue", 478_800_000_000, metrics.USD, "2026", "tag")

@@ -81,12 +81,23 @@ def annual_series(facts: dict, tag: str, unit: str = USD, duration: bool = True)
 
 
 def first_series(facts: dict, tags: Iterable[str], unit: str = USD, duration: bool = True) -> tuple[str, list[dict]]:
-    """First tag in ``tags`` that has data, so tag renames do not break the run."""
+    """The tag in ``tags`` whose annual series reaches furthest forward.
+
+    Companies rename tags over time: NVIDIA filed revenue under
+    ``RevenueFromContractWithCustomerExcludingAssessedTax`` up to FY2022 and
+    under ``Revenues`` after that. Taking the first tag in the list that has
+    any data at all would answer with the abandoned series and quietly report
+    a four-year-old year as the latest one, so pick the series that ends
+    latest instead. Ties keep the order of ``tags``.
+    """
+    best_tag, best_series = "", []
     for tag in tags:
         series = annual_series(facts, tag, unit, duration)
-        if series:
-            return tag, series
-    return "", []
+        if not series:
+            continue
+        if not best_series or series[-1]["end"] > best_series[-1]["end"]:
+            best_tag, best_series = tag, series
+    return best_tag, best_series
 
 
 def _growth(latest: float, prior: float) -> float | None:

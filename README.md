@@ -117,8 +117,8 @@ streamlit run app.py
 ```
 
 Ticker in, both cases side by side, the judge's scoreboard underneath, and an
-expander with every metric the agents were allowed to use and the XBRL tag it
-came from.
+expander with every metric the agents were allowed to use, the fiscal year each
+number came from and the XBRL tag behind it.
 
 ### Live on Vercel
 

@@ -201,12 +201,13 @@ function render(data) {
   resultBox.appendChild(el("h3", "section", "Every metric the agents were allowed to use"));
   const metrics = el("table");
   const head2 = el("tr");
-  ["Metric", "Value", "XBRL tag", "Weight"].forEach(function (label) { head2.appendChild(el("th", null, label)); });
+  ["Metric", "Value", "Fiscal year", "XBRL tag", "Weight"].forEach(function (label) { head2.appendChild(el("th", null, label)); });
   metrics.appendChild(head2);
   data.metrics.forEach(function (metric) {
     const row = el("tr");
     row.appendChild(el("td", null, metric.label));
     row.appendChild(el("td", "num", metric.value));
+    row.appendChild(el("td", "num", metric.period || ""));
     row.appendChild(el("td", null, metric.tag));
     row.appendChild(el("td", "num", metric.weight.toFixed(1)));
     metrics.appendChild(row);

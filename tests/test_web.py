@@ -23,6 +23,11 @@ class PayloadTests(unittest.TestCase):
         self.assertTrue(all(claim["side"] == "bull" for claim in self.data["bull"]["claims"]))
         self.assertTrue(all(claim["side"] == "bear" for claim in self.data["bear"]["claims"]))
 
+    def test_metrics_say_which_year_they_came_from(self):
+        self.assertTrue(self.data["metrics"])
+        for metric in self.data["metrics"]:
+            self.assertRegex(metric["period"], r"^\d{4}$")
+
     def test_metrics_keep_their_xbrl_tag(self):
         self.assertTrue(self.data["metrics"])
         for metric in self.data["metrics"]:

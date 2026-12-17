@@ -19,7 +19,13 @@ def payload(company: metrics.Company, ruling: judge.Ruling) -> dict:
             "claims": [claim for claim in data["claims"] if claim["side"] == side],
         }
     data["metrics"] = [
-        {"label": metric.label, "value": metric.formatted(), "tag": metric.tag, "weight": metric.weight}
+        {
+            "label": metric.label,
+            "value": metric.formatted(),
+            "tag": metric.tag,
+            "weight": metric.weight,
+            "period": metric.period,  # the fiscal year this number came from
+        }
         for metric in company.metrics.values()
     ]
     return data

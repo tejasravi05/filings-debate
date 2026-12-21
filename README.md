@@ -104,10 +104,11 @@ cd filings-debate
 
 python -m filings_debate AAPL          # markdown
 python -m filings_debate INTC --json   # machine readable
-python -m unittest discover -s tests   # 31 tests
+python -m unittest discover -s tests   # 43 tests
 ```
 
 The first run downloads the filing payload and caches it in `.cache/` for a day.
+GitHub Actions runs the same tests on every push (`.github/workflows/tests.yml`).
 
 ### The web UI, locally
 

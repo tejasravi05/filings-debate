@@ -45,6 +45,12 @@ def _money(value: float) -> str:
     return f"${abs(value) / 1e9:,.1f}B"
 
 
+def _debt_noun(metric) -> str:
+    """The debt figure's own name, capitalised, for the start of a sentence."""
+    noun = metric.noun or "long-term debt"
+    return noun[:1].upper() + noun[1:]
+
+
 def _rules() -> list[Rule]:
     return [
         Rule(
@@ -100,11 +106,11 @@ def _rules() -> list[Rule]:
             bull_when=lambda c, m: m.value > 0,
             bear_when=lambda c, m: m.value < 0,
             bull_text=lambda c, m: (
-                f"Cash of {c.get('cash').formatted() if c.get('cash') else 'the balance'} outweighs long-term debt, "
+                f"Cash of {c.get('cash').formatted() if c.get('cash') else 'the balance'} outweighs {m.noun or 'long-term debt'}, "
                 f"leaving {_money(m.value)} of net cash to fund the next move."
             ),
             bear_text=lambda c, m: (
-                f"Net of cash, long-term debt is {_money(m.value)}. That is leverage, not a war chest."
+                f"Net of cash, {m.noun or 'long-term debt'} is {_money(m.value)}. That is leverage, not a war chest."
             ),
         ),
         Rule(
@@ -145,10 +151,10 @@ def _rules() -> list[Rule]:
             bull_when=lambda c, m: m.value < 0.6,
             bear_when=lambda c, m: m.value > 1.0,
             bull_text=lambda c, m: (
-                f"Long-term debt is {m.value:.2f}x equity, a conservative balance sheet for a company this size."
+                f"{_debt_noun(m)} is {m.value:.2f}x equity, a conservative balance sheet for a company this size."
             ),
             bear_text=lambda c, m: (
-                f"Long-term debt is {m.value:.2f}x equity, so the balance sheet is doing part of the work."
+                f"{_debt_noun(m)} is {m.value:.2f}x equity, so the balance sheet is doing part of the work."
             ),
         ),
     ]

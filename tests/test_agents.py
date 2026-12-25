@@ -38,6 +38,28 @@ class CaseTests(unittest.TestCase):
             self.assertGreater(len(claim.text), 20)
             self.assertNotIn("{", claim.text)
 
+class DebtProseTests(unittest.TestCase):
+    """The sentence has to name the figure the filing actually reported."""
+
+    def _company(self, noun, label, value):
+        company = metrics.Company(name="Example Corp", ticker="EX")
+        company.metrics["debt_to_equity"] = metrics.Metric(
+            "debt_to_equity", label, value, "ratio", "2023", "StockholdersEquity", False, 1.0, noun
+        )
+        return company
+
+    def test_a_low_debt_bull_claim_uses_the_reported_name(self):
+        claims = agents.bull_case(self._company("current debt", "Current debt to equity", 0.25))
+        debt = [claim for claim in claims if claim.metric_key == "debt_to_equity"]
+        self.assertTrue(debt)
+        self.assertTrue(debt[0].text.startswith("Current debt is 0.25x equity"), debt[0].text)
+
+    def test_a_heavily_indebted_bear_claim_uses_the_reported_name(self):
+        claims = agents.bear_case(self._company("current debt", "Current debt to equity", 1.4))
+        debt = [claim for claim in claims if claim.metric_key == "debt_to_equity"]
+        self.assertTrue(debt)
+        self.assertTrue(debt[0].text.startswith("Current debt is 1.40x equity"), debt[0].text)
+
 
 if __name__ == "__main__":
     unittest.main()

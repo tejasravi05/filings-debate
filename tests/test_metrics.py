@@ -117,6 +117,41 @@ class FormattingTests(unittest.TestCase):
         ratio = metrics.Metric("debt_to_equity", "Leverage", 0.42, "ratio", "2026", "tag")
         self.assertEqual(ratio.formatted(), "0.42x")
 
+class DebtNamingTests(unittest.TestCase):
+    """A company that only reports current debt must not be described as carrying
+    long-term debt it never filed."""
+
+    @staticmethod
+    def _facts(debt_tag):
+        def yearly(pairs):
+            return {"units": {"USD": [
+                {"start": start, "end": end, "val": value, "form": "10-K", "fp": "FY"}
+                for start, end, value in pairs
+            ]}}
+
+        def instant(value):
+            return {"units": {"USD": [
+                {"end": "2023-12-31", "val": value, "form": "10-K", "fp": "FY"}
+            ]}}
+
+        return {"entityName": "Example Corp", "cik": 1, "facts": {"us-gaap": {
+            "Revenues": yearly([("2022-01-01", "2022-12-31", 100), ("2023-01-01", "2023-12-31", 120)]),
+            "CashAndCashEquivalentsAtCarryingValue": instant(80),
+            "StockholdersEquity": instant(200),
+            debt_tag: instant(50),
+        }}}
+
+    def test_current_debt_is_named_current_debt(self):
+        company = metrics.build(self._facts("DebtCurrent"), "EX")
+        self.assertEqual(company.get("debt_to_equity").label, "Current debt to equity")
+        self.assertIn("current debt", company.get("net_cash").label)
+        self.assertEqual(company.get("debt_to_equity").noun, "current debt")
+
+    def test_long_term_debt_keeps_its_own_name(self):
+        company = metrics.build(self._facts("LongTermDebtNoncurrent"), "EX")
+        self.assertEqual(company.get("debt_to_equity").label, "Long-term debt to equity")
+        self.assertEqual(company.get("debt_to_equity").noun, "long-term debt")
+
 
 if __name__ == "__main__":
     unittest.main()

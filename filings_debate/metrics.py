@@ -26,6 +26,7 @@ class Metric:
     tag: str
     higher_is_better: bool | None = None
     weight: float = 1.0
+    noun: str = ""  # how the prose should name this figure
 
     def formatted(self) -> str:
         """Signed, human-readable value. Negative money keeps the minus in front."""
@@ -107,10 +108,10 @@ def _growth(latest: float, prior: float) -> float | None:
 
 
 def _add(company: Company, key: str, label: str, value: float | None, unit: str, period: str, tag: str,
-         higher_is_better: bool | None, weight: float) -> None:
+         higher_is_better: bool | None, weight: float, noun: str = "") -> None:
     if value is None:
         return
-    company.metrics[key] = Metric(key, label, value, unit, period, tag, higher_is_better, weight)
+    company.metrics[key] = Metric(key, label, value, unit, period, tag, higher_is_better, weight, noun)
 
 
 def build(facts: dict, ticker: str = "") -> Company:
@@ -132,6 +133,10 @@ def build(facts: dict, ticker: str = "") -> Company:
     rd_tag, rd = first_series(facts, ["ResearchAndDevelopmentExpense"])
     cash_tag, cash = first_series(facts, ["CashAndCashEquivalentsAtCarryingValue"], duration=False)
     debt_tag, debt = first_series(facts, ["LongTermDebtNoncurrent", "LongTermDebt", "DebtCurrent"], duration=False)
+    # Call the figure what the filing called it: a company that only tags
+    # DebtCurrent would otherwise be described as carrying long-term debt it
+    # never reported.
+    debt_noun = "current debt" if debt_tag == "DebtCurrent" else "long-term debt"
     equity_tag, equity = first_series(facts, ["StockholdersEquity"], duration=False)
     eps_tag, eps = first_series(facts, ["EarningsPerShareDiluted"], unit=PER_SHARE)
     shares_tag, shares = first_series(facts, ["CommonStockSharesOutstanding", "EntityCommonStockSharesOutstanding"], unit=SHARES, duration=False)
@@ -185,13 +190,13 @@ def build(facts: dict, ticker: str = "") -> Company:
     if cash:
         cash_now = cash[-1]["val"]
         debt_now = debt[-1]["val"] if debt else 0.0
-        _add(company, "net_cash", "Net cash (cash minus long-term debt)", cash_now - debt_now, USD,
-             cash[-1]["end"][:4], cash_tag, True, 2.0)
+        _add(company, "net_cash", f"Net cash (cash minus {debt_noun})", cash_now - debt_now, USD,
+             cash[-1]["end"][:4], cash_tag, True, 2.0, debt_noun)
         _add(company, "cash", "Cash and equivalents", cash_now, USD, cash[-1]["end"][:4], cash_tag, True, 1.0)
 
     if equity and debt and equity[-1]["val"] > 0:
-        _add(company, "debt_to_equity", "Long-term debt to equity",
-             debt[-1]["val"] / equity[-1]["val"], "ratio", equity[-1]["end"][:4], equity_tag, False, 1.0)
+        _add(company, "debt_to_equity", f"{debt_noun.capitalize()} to equity",
+             debt[-1]["val"] / equity[-1]["val"], "ratio", equity[-1]["end"][:4], equity_tag, False, 1.0, debt_noun)
 
     if eps and len(eps) >= 2:
         _add(company, "eps", "Diluted EPS", eps[-1]["val"], PER_SHARE, eps[-1]["end"][:4], eps_tag, True, 1.0)

@@ -53,19 +53,39 @@ def _cache_path(name: str) -> Path | None:
         return None
 
 
+RETRY_DELAY_SECONDS = 0.5
+
+
+def _get(url: str) -> dict:
+    """One EDGAR request, retried once when the failure looks transient.
+
+    A deployed page gets no second chance to look good: one dropped connection or
+    one 503 would show up as an error in front of whoever is reading. A 4xx is the
+    server saying no, so it is passed straight through instead of retried.
+    """
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent(), "Accept": "application/json"})
+    attempts = 2
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            transient = error.code >= 500 or error.code == 429
+            if not transient or attempt == attempts:
+                raise EdgarError(f"EDGAR returned HTTP {error.code} for {url}") from error
+        except urllib.error.URLError as error:
+            if attempt == attempts:
+                raise EdgarError(f"could not reach EDGAR: {error.reason}") from error
+        time.sleep(RETRY_DELAY_SECONDS)
+    raise EdgarError(f"could not reach EDGAR: {url}")
+
+
 def _fetch(url: str, cache_name: str) -> dict:
     path = _cache_path(cache_name)
     if path is not None and path.exists() and time.time() - path.stat().st_mtime < CACHE_TTL_SECONDS:
         return json.loads(path.read_text())
 
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent(), "Accept": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        raise EdgarError(f"EDGAR returned HTTP {error.code} for {url}") from error
-    except urllib.error.URLError as error:
-        raise EdgarError(f"could not reach EDGAR: {error.reason}") from error
+    payload = _get(url)
 
     if path is not None:
         try:

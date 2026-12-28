@@ -107,7 +107,7 @@ python -m filings_debate INTC --json   # machine readable
 python -m unittest discover -s tests   # 43 tests
 ```
 
-The first run downloads the filing payload and caches it in `.cache/` for a day.
+The first run downloads the filing payload and caches it in `.cache/` for a day. If EDGAR drops the connection or answers with a 5xx, the request is retried once before giving up; a 4xx is passed straight through.
 GitHub Actions runs the same tests on every push (`.github/workflows/tests.yml`).
 
 ### The web UI, locally

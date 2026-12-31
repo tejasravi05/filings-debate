@@ -37,6 +37,21 @@ class PayloadTests(unittest.TestCase):
     def test_the_payload_is_json_serialisable(self):
         json.dumps(self.data)
 
+class PageCopyTests(unittest.TestCase):
+    """The page translates the API's messages; keep it doing that."""
+
+    def setUp(self):
+        self.page = (pathlib.Path(__file__).resolve().parent.parent / "public" / "index.html").read_text()
+
+    def test_the_page_explains_an_unknown_ticker_in_words(self):
+        self.assertIn("not in the SEC ticker table", self.page)  # what the API says
+        self.assertIn("ticker table has no", self.page)          # what the page says
+        self.assertIn("explain(", self.page)
+
+    def test_the_page_explains_a_company_without_an_annual_figure(self):
+        self.assertIn("no annual revenue series", self.page)
+        self.assertIn("nothing for the two sides to argue over", self.page)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -131,6 +131,22 @@ version is the same debate behind a static page and one Python function:
   returns the ruling as JSON.
 - `vercel.json` includes the `filings_debate` package in the function bundle.
 
+### The JSON
+
+`GET /api/debate?ticker=AAPL` answers with:
+
+| Key | What it holds |
+| --- | --- |
+| `company`, `ticker`, `period`, `filed`, `source` | who it is, the fiscal year the figures come from, the filing date and the EDGAR link |
+| `winner`, `summary`, `bull_score`, `bear_score` | the judge's ruling |
+| `bull`, `bear` | `score` and `claims` for each side |
+| `claims` | every claim, with `side`, `text`, `status` (verified, misread or unsupported), `points` and `filed_value` |
+| `metrics` | the numbers the agents were allowed to use, each with `label`, `value`, `period`, `tag` and `weight` |
+
+A ticker the SEC does not list, or filings with no annual revenue figure, come back
+as HTTP 400 with `{error, ticker}`. The page turns those into a sentence; the API
+keeps the SEC's own wording for anything reading the JSON directly.
+
 Import the repo in the Vercel dashboard with the framework preset "Other", no
 build command and no output directory, or run `vercel` from the CLI. The
 Streamlit app is unaffected and still runs locally.

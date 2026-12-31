@@ -215,6 +215,24 @@ function render(data) {
   resultBox.appendChild(metrics);
 }
 
+// The API answers in the SEC's language. Say it the way the person in front of
+// the page needs to hear it, and pass anything unexpected through unchanged.
+function explain(message, ticker) {
+  if (/not in the SEC ticker table/i.test(message)) {
+    return "The SEC's ticker table has no " + ticker + ". Use the ticker as it trades on a US exchange, for example AAPL or MSFT.";
+  }
+  if (/no annual revenue series/i.test(message)) {
+    return "This company's filings carry no annual revenue figure, so there is nothing for the two sides to argue over.";
+  }
+  if (/could not reach EDGAR/i.test(message)) {
+    return "EDGAR did not answer. That is usually momentary: run it again.";
+  }
+  if (/Failed to fetch|NetworkError/i.test(message)) {
+    return "Could not reach the server. Check the connection and run it again.";
+  }
+  return message;
+}
+
 async function run() {
   const ticker = (input.value || "AAPL").trim().toUpperCase();
   if (!ticker) return;
@@ -232,7 +250,7 @@ async function run() {
     statusLine.textContent = "";
     resultBox.hidden = false;
     resultBox.textContent = "";
-    resultBox.appendChild(el("div", "error", error.message));
+    resultBox.appendChild(el("div", "error", explain(error.message, ticker)));
   } finally {
     runButton.disabled = false;
   }

@@ -107,7 +107,7 @@ python -m filings_debate INTC --json   # machine readable
 python -m unittest discover -s tests   # 43 tests
 ```
 
-The first run downloads the filing payload and caches it in `.cache/` for a day. If EDGAR drops the connection or answers with a 5xx, the request is retried once before giving up; a 4xx is passed straight through.
+The first run downloads the filing payload and caches it in `.cache/` for a day. If EDGAR drops the connection or answers with a 5xx, the request is retried once before giving up; a 4xx is passed straight through. Inside a running process the payloads are also held in memory for ten minutes, up to eight of them, which is what makes the second request for a ticker cheap on the deployed site; `FILINGS_DEBATE_MEMORY_TTL` and `FILINGS_DEBATE_MEMORY_ENTRIES` change both numbers.
 GitHub Actions runs the same tests on every push (`.github/workflows/tests.yml`).
 
 ### The web UI, locally

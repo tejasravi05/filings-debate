@@ -32,6 +32,43 @@ CACHE_DIR = Path(os.environ.get("FILINGS_DEBATE_CACHE", ".cache"))
 CACHE_TTL_SECONDS = 24 * 60 * 60
 
 
+def _seconds_from_env(name: str, default: int) -> int:
+    """A TTL from the environment, falling back rather than crashing on junk."""
+    try:
+        return max(0, int(os.environ.get(name, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+# A serverless instance handles many requests before it is recycled, and every
+# request used to re-read the same multi-megabyte payload from EDGAR. Keeping the
+# last few responses in memory means the second visitor for a ticker costs
+# nothing. The payloads are treated as read-only once loaded.
+MEMORY_TTL_SECONDS = _seconds_from_env("FILINGS_DEBATE_MEMORY_TTL", 10 * 60)
+MEMORY_MAX_ENTRIES = _seconds_from_env("FILINGS_DEBATE_MEMORY_ENTRIES", 8)
+_MEMORY: dict[str, tuple[float, dict]] = {}
+
+
+def _memory_get(url: str) -> dict | None:
+    hit = _MEMORY.get(url)
+    if hit is None:
+        return None
+    stored_at, payload = hit
+    if time.time() - stored_at > MEMORY_TTL_SECONDS:
+        _MEMORY.pop(url, None)
+        return None
+    return payload
+
+
+def _memory_put(url: str, payload: dict) -> None:
+    if MEMORY_MAX_ENTRIES <= 0:
+        return
+    if url not in _MEMORY and len(_MEMORY) >= MEMORY_MAX_ENTRIES:
+        oldest = min(_MEMORY, key=lambda key: _MEMORY[key][0])
+        _MEMORY.pop(oldest, None)
+    _MEMORY[url] = (time.time(), payload)
+
+
 class EdgarError(RuntimeError):
     """Raised when EDGAR cannot be reached or answers with something unusable."""
 
@@ -81,9 +118,15 @@ def _get(url: str) -> dict:
 
 
 def _fetch(url: str, cache_name: str) -> dict:
+    remembered = _memory_get(url)
+    if remembered is not None:
+        return remembered
+
     path = _cache_path(cache_name)
     if path is not None and path.exists() and time.time() - path.stat().st_mtime < CACHE_TTL_SECONDS:
-        return json.loads(path.read_text())
+        payload = json.loads(path.read_text())
+        _memory_put(url, payload)
+        return payload
 
     payload = _get(url)
 
@@ -92,6 +135,7 @@ def _fetch(url: str, cache_name: str) -> dict:
             path.write_text(json.dumps(payload))
         except OSError:
             pass
+    _memory_put(url, payload)
     return payload
 
 

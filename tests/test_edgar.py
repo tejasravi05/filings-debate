@@ -88,6 +88,74 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(edgar._get("https://example.test/x"), {"ok": True})
         self.assertEqual(len(self.calls), 2)
 
+class MemoryCacheTests(unittest.TestCase):
+    """A second request for the same payload must not go back to EDGAR."""
+
+    def setUp(self):
+        self.original_urlopen = edgar.urllib.request.urlopen
+        self.original_cache_dir = edgar.CACHE_DIR
+        self.original_ttl = edgar.MEMORY_TTL_SECONDS
+        edgar.CACHE_DIR = pathlib.Path("/proc/filings-debate-cache")  # no disk cache in these tests
+        edgar._MEMORY.clear()
+        self.calls = []
+
+    def tearDown(self):
+        edgar.urllib.request.urlopen = self.original_urlopen
+        edgar.CACHE_DIR = self.original_cache_dir
+        edgar.MEMORY_TTL_SECONDS = self.original_ttl
+        edgar._MEMORY.clear()
+
+    def _serve(self, payload):
+        def fake(request, timeout=None):
+            self.calls.append(request.full_url)
+            return FakeResponse(payload)
+        edgar.urllib.request.urlopen = fake
+
+    def test_a_repeat_request_is_served_from_memory(self):
+        self._serve({"facts": {"us-gaap": {}}})
+        first = edgar._fetch("https://data.sec.gov/x.json", "x.json")
+        second = edgar._fetch("https://data.sec.gov/x.json", "x.json")
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(first, second)
+        self.assertIs(first, second)  # the same object, not a re-parse
+
+    def test_two_different_payloads_are_both_fetched(self):
+        self._serve({"n": 1})
+        edgar._fetch("https://data.sec.gov/a.json", "a.json")
+        edgar._fetch("https://data.sec.gov/b.json", "b.json")
+        self.assertEqual(len(self.calls), 2)
+
+    def test_an_expired_entry_is_fetched_again(self):
+        self._serve({"n": 1})
+        edgar._fetch("https://data.sec.gov/x.json", "x.json")
+        edgar.MEMORY_TTL_SECONDS = 0
+        edgar._fetch("https://data.sec.gov/x.json", "x.json")
+        self.assertEqual(len(self.calls), 2)
+
+    def test_the_oldest_entry_is_dropped_when_the_cache_is_full(self):
+        self._serve({"n": 1})
+        original_max = edgar.MEMORY_MAX_ENTRIES
+        edgar.MEMORY_MAX_ENTRIES = 2
+        try:
+            for name in ("a", "b", "c"):
+                edgar._fetch("https://data.sec.gov/%s.json" % name, "%s.json" % name)
+        finally:
+            edgar.MEMORY_MAX_ENTRIES = original_max
+        self.assertEqual(len(edgar._MEMORY), 2)
+        self.assertNotIn("https://data.sec.gov/a.json", edgar._MEMORY)
+
+    def test_zero_entries_means_no_memory_cache(self):
+        self._serve({"n": 1})
+        original_max = edgar.MEMORY_MAX_ENTRIES
+        edgar.MEMORY_MAX_ENTRIES = 0
+        try:
+            edgar._fetch("https://data.sec.gov/x.json", "x.json")
+            edgar._fetch("https://data.sec.gov/x.json", "x.json")
+        finally:
+            edgar.MEMORY_MAX_ENTRIES = original_max
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(edgar._MEMORY, {})
+
 
 if __name__ == "__main__":
     unittest.main()
